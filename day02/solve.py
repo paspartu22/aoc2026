@@ -2,9 +2,8 @@
 def solve_part_1(filename):
     with open(filename, 'r') as file:
         points = ['r', 'o', 'y', 'g', 'b', 'v']
-        for line in file.readlines():
+        for line in file.read().split():
             dist = 0
-            line = line.strip()
             print(line)
             last = 'r'
             for item in line:
@@ -23,12 +22,11 @@ def solve_part_1(filename):
 
 def solve_part_2(filename):
     with open(filename, 'r') as file:
-        lines = file.readlines()
+        lines = file.read().split()
         # points = ['o', 'y', 'g', 'b', 'v', 'r']
         points = ['r', 'v', 'b', 'g', 'y', 'o']
         for line in lines:
-            line = line.strip()
-            print(line)
+            # print(line)
             dist = 0
             last_letter = 'r'
             for point in points:
