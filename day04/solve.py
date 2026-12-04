@@ -2,12 +2,10 @@ import os
 
 def check_template(task, template):
     for i, char in enumerate(task):
-        j = i%len(template)
-        if char != '?':
-            if template[j] == '?':
-                template = template[:j] + char + template[j+1:]
-            elif char != template[j]:
-                return 0
+        if char != '?' and template[i%len(template)] == '?':
+            template = template[:i%len(template)] + char + template[i%len(template)+1:]
+        elif char != '?'and char != template[i%len(template)]:
+            return 0
     return 1
 
 def solve(data):
