@@ -15,31 +15,28 @@ def print_map(map, size):
         print(line)
     print('===')
 
-def calc_dist(p1, p2, d):
+def check_dist(p1, p2, d):
     return (p2[0] - p1[0] == d[0] and p2[1] - p1[1] == d[1])
 
-def find_orientation(beacons, target, answer, size):
+def find_orientation(beacons, target, size):
     delta = [[target[1][0] - target[0][0], target[1][1] - target[0][1]], 
              [target[2][0] - target[0][0], target[2][1] - target[0][1]]]
 
     for i in range (4):
-        answer = (size- answer[1], answer[0])
         for b in range(len(beacons)):
             beacons[b] = (size - beacons[b][1], beacons[b][0])
-        if calc_dist(beacons[0], beacons[1], delta[0]) and  calc_dist(beacons[0], beacons[2], delta[1]):
-            answer = (answer[0] + target[0][0] - beacons[0][0], answer[1] + target[0][1] - beacons[0][1], )
-            return answer
+        if check_dist(beacons[0], beacons[1], delta[0]) and  check_dist(beacons[0], beacons[2], delta[1]):
+            return  (beacons[3][0] + target[0][0] - beacons[0][0], beacons[3][1] + target[0][1] - beacons[0][1], )
+
     # mirror
     for b in range(len(beacons)):
         beacons[b] = (size - beacons[b][0], beacons[b][1])
-    answer = (size- answer[0], answer[1])
     for i in range (4):
-        answer = (size- answer[1], answer[0])
         for b in range(len(beacons)):
             beacons[b] = (size - beacons[b][1], beacons[b][0])
-        if calc_dist(beacons[0], beacons[1], delta[0]) and  calc_dist(beacons[0], beacons[2], delta[1]):
-            answer = (answer[0] + target[0][0] - beacons[0][0], answer[1] + target[0][1] - beacons[0][1], )
-            return answer
+        if check_dist(beacons[0], beacons[1], delta[0]) and  check_dist(beacons[0], beacons[2], delta[1]):
+            return (beacons[3][0] + target[0][0] - beacons[0][0], beacons[3][1] + target[0][1] - beacons[0][1], )
+             
 
 def solve_part(filename, part = 2, is_test = False):
     with open(filename, 'r') as file:
@@ -49,10 +46,10 @@ def solve_part(filename, part = 2, is_test = False):
             for c in connection.split(','):
                 lights[int(light)].add(int(c))
                 lights[int(c)].add(int(light))
+                
         l2 = [item for item in lights.items() if len(item[1]) == 2]
         edge = [item for item in lights.items() if len(item[1]) < 4]
 
-        # print(l4)
         map_size = len(edge)//4+1
         light_map = {(0,0):l2[0][0]}
         # print_map(light_map, map_size)
@@ -86,9 +83,7 @@ def solve_part(filename, part = 2, is_test = False):
             return(light_map[(map_size//2, map_size//2)])   
             
         # print_map(light_map, map_size)
-        answer = [0,0]
-        beacons = [[0,0],[0,0],[0,0]]
-            
+        beacons = [[0,0],[0,0],[0,0],[0,0]]
         target = [[47,30], [29,59], [56,35]]
         if is_test:
             target = [[11,20],[10,22],[12,20]]
@@ -97,11 +92,11 @@ def solve_part(filename, part = 2, is_test = False):
             if item[1] in [1,2,3]:
                 beacons[item[1]-1] = item[0]
             if item[1] == 2026:
-                answer = item[0]
+                beacons[3] = item[0]
             if is_test and item[1] == 7:
-                answer = item[0]
+                beacons[3] = item[0]
 
-        return find_orientation(beacons, target, answer, map_size)
+        return find_orientation(beacons, target, map_size)
 
 
 def main():
