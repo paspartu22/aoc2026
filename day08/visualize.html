@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 08 — схождение точек</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101218;
+    --card: #171b24;
+    --line: #2c3340;
+    --text: #e8e4da;
+    --muted: #9aa3b2;
+    --accent: #d7c4a3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 420px at 50% -12%, #2a3344 0%, transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+  .kicker {
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-size: 12px;
+    color: var(--accent);
+  }
+  h1 { margin: 6px 0 8px; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
+  .lead { margin: 0; max-width: 74ch; color: var(--muted); line-height: 1.45; }
+  .card {
+    margin-top: 22px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px 14px 16px;
+  }
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: flex-end;
+    padding: 4px 8px 10px;
+  }
+  .step { font-size: 16px; font-weight: 650; }
+  .phase { margin-top: 3px; color: var(--muted); font-size: 14px; line-height: 1.35; max-width: 78ch; }
+  .legend { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  canvas {
+    width: 100%;
+    height: 560px;
+    display: block;
+    border-radius: 12px;
+    background: #0e1218;
+  }
+  .pwd-wrap { padding: 12px 8px 2px; }
+  .pwd-label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .pwd { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cell {
+    width: 42px;
+    height: 48px;
+    border-radius: 8px;
+    border: 1.5px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 18px;
+    background: transparent;
+    color: rgba(232, 228, 218, 0.35);
+  }
+  .cell.on { color: #141820; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  button, input { font: inherit; }
+  button {
+    color: var(--text);
+    background: #222733;
+    border: 1px solid #3a4150;
+    border-radius: 10px;
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  button:hover { background: #2c3342; }
+  #play { min-width: 108px; }
+  #scrub { flex: 1; accent-color: var(--accent); }
+  .speed { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .speed input { width: 110px; accent-color: var(--accent); }
+  #speedVal { min-width: 32px; color: var(--text); }
+  .steps { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  .steps button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .steps button.on { background: var(--text); color: #141820; border-color: var(--text); }
+  footer { margin-top: 16px; color: var(--muted); font-size: 13px; text-align: center; }
+  @media (max-width: 720px) {
+    .chart-head { flex-direction: column; align-items: flex-start; }
+    .legend { white-space: normal; }
+    canvas { height: 720px; }
+    .controls { flex-wrap: wrap; }
+    #scrub { min-width: 100%; order: 5; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">day 08</div>
+  <h1>Как последовательность сходится</h1>
+  <p class="lead">Шестнадцать точек стартуют подряд в конце строки и одновременно идут назад, к зерну. Дорожка — место символа в пароле, линия между точками — их исходный порядок. По ней видно, как цепочка переворачивается, рассыпается и собирается в конечные символы.</p>
+
+  <section class="card">
+    <div class="chart-head">
+      <div>
+        <div class="step" id="stepLabel"></div>
+        <div class="phase" id="phase"></div>
+      </div>
+      <div class="legend">полосы — соседние ячейки · линия — исходный порядок</div>
+    </div>
+    <canvas id="view" width="1040" height="560"></canvas>
+    <div class="pwd-wrap">
+      <div class="pwd-label" id="pwdLabel"></div>
+      <div class="pwd" id="pwd"></div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button id="prev" type="button" title="Предыдущий шаг">←</button>
+    <button id="play" type="button">Пауза</button>
+    <button id="next" type="button" title="Следующий шаг">→</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Положение анимации">
+    <label class="speed">скорость
+      <input id="speed" type="range" min="0.25" max="3" step="0.05" value="1" aria-label="Скорость">
+      <span id="speedVal">1×</span>
+    </label>
+  </div>
+  <div class="steps" id="steps"></div>
+  <footer>данные из output.txt · зерно grbnkwpq · окно с позиции 1349, длина 16 · пробел — пуск и пауза, стрелки — по шагам</footer>
+</div>
+
+<script>
+const RAW = `1348, 88, 22, 4
+1349, 87, 23, 10, 1
+1350, 86, 24, 9, 2
+1351, 85, 11, 4
+1352, 84, 12, 3
+1353, 83, 13, 2
+1354, 82, 14, 6
+1355, 81, 15, 5
+1356, 80, 16, 4
+1357, 79, 17, 3
+1358, 78, 18, 8, 0
+1359, 77, 19, 7
+1360, 76, 20, 6
+1361, 75, 21, 5
+1362, 74, 22, 4
+1363, 73, 10, 1`;
+
+const SEED = "grbnkwpq";
+const paths = RAW.trim().split(/\n/).map(line => line.split(",").map(s => Number(s.trim())));
+const n = paths.length;
+const maxStep = Math.max(...paths.map(p => p.length - 1));
+const domainMax = Math.max(...paths.flat());
+const HOLD = 1.25;
+const MOVE = 2.6;
+
+const canvas = document.getElementById("view");
+const ctx = canvas.getContext("2d");
+const stepLabel = document.getElementById("stepLabel");
+const phaseEl = document.getElementById("phase");
+const pwdLabel = document.getElementById("pwdLabel");
+const playBtn = document.getElementById("play");
+const scrub = document.getElementById("scrub");
+const speedInput = document.getElementById("speed");
+const speedVal = document.getElementById("speedVal");
+const stepsEl = document.getElementById("steps");
+
+const state = { step: 0, hold: HOLD, playing: true };
+let hover = -1;
+let geom = null;
+let lastTs = 0;
+
+const hash = /^#step=(\d+(?:\.\d+)?)$/.exec(location.hash);
+if (hash) {
+  state.step = Math.max(0, Math.min(maxStep, Number(hash[1])));
+  state.hold = 0;
+  state.playing = false;
+}
+
+function color(i) {
+  const t = n === 1 ? 0 : i / (n - 1);
+  return `hsl(${188 + t * 164} 74% 64%)`;
+}
+
+function sample(path, step) {
+  const maxI = path.length - 1;
+  const s = Math.max(0, Math.min(step, maxI));
+  const i = Math.floor(s);
+  if (i >= maxI) return path[maxI];
+  const u = s - i;
+  return path[i] * (1 - u) + path[i + 1] * u;
+}
+
+function revealOf(path, step) {
+  const maxI = path.length - 1;
+  const s = Math.max(0, Math.min(step, maxI));
+  const i = Math.floor(s + 1e-9);
+  const u = s - i;
+  if (path[i] < SEED.length) return 1;
+  if (i < maxI && path[i + 1] < SEED.length) return u;
+  return 0;
+}
+
+function formatPos(x) {
+  if (Math.abs(x - Math.round(x)) < 0.045) return String(Math.round(x));
+  return x.toFixed(1);
+}
+
+function widthAt(stepIndex) {
+  const xs = paths.map(p => sample(p, stepIndex));
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), 8);
+  return span * 1.7;
+}
+
+function camera(xs, step) {
+  const min = Math.min(...xs);
+  const max = Math.max(...xs);
+  const mid = (min + max) / 2;
+  const i = Math.max(0, Math.min(maxStep, Math.floor(step)));
+  const u = Math.min(1, Math.max(0, step - i));
+  const lerped = widthAt(i) * (1 - u) + widthAt(Math.min(maxStep, i + 1)) * u;
+  const live = Math.max(max - min, 8) * 1.7;
+  const width = Math.max(lerped, live);
+  let left = mid - width / 2;
+  const right = mid + width / 2;
+  if (min >= 0) left = Math.max(left, -0.55);
+  return [left, right];
+}
+
+function describe(xs, step) {
+  const frac = Math.abs(step - Math.round(step));
+  const moving = frac > 0.03 && frac < 0.97;
+  const span = Math.max(...xs) - Math.min(...xs);
+  if (moving && span < 2.2) {
+    return "Схлопывание: вся цепочка сходится в одну точку и сейчас развернётся заново.";
+  }
+  if (moving) {
+    return "Все точки идут одновременно. Следите за линией: это и есть исходная последовательность.";
+  }
+  const rounded = xs.map(x => Math.round(x));
+  const order = rounded.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x || a.i - b.i).map(o => o.i);
+  const increasing = order.every((v, i) => v === i);
+  const decreasing = order.every((v, i) => v === n - 1 - i);
+  const unique = new Set(rounded).size;
+  const dense = unique === n && Math.abs(span - (n - 1)) < 0.35;
+  const inSeed = rounded.filter(x => x >= 0 && x < SEED.length).length;
+  if (dense && increasing) return "Плотная цепочка в исходном порядке: сверху вниз и слева направо.";
+  if (dense && decreasing) return "Цепочка снова плотная, но порядок перевернулся: цвета идут справа налево.";
+  if (inSeed === n && unique < n) return "Конечные положения. Точки встали на символы зерна, одинаковые позиции собрались в столбик.";
+  if (inSeed === n) return "Все точки дошли до зерна.";
+  if (inSeed > 0) return "Схождение: кто уже в зерне, стоит на своём символе, остальные добирают последний шаг.";
+  if (unique < n * 0.75) return "Точки собираются: много позиций уже совпало.";
+  return "Последовательность рассыпалась: соседи по паролю больше не стоят по порядку.";
+}
+
+function layout(w, h) {
+  const left = 108;
+  const right = 22;
+  const top = 28;
+  const axisH = 20;
+  const miniH = 30;
+  const bottom = axisH + 16 + miniH + 8;
+  const plot = { x: left, y: top, w: Math.max(10, w - left - right), h: Math.max(10, h - top - bottom) };
+  return {
+    plot,
+    axisY: plot.y + plot.h,
+    minimap: { x: left, y: plot.y + plot.h + axisH + 16, w: plot.w, h: miniH },
+    lane: plot.h / n,
+  };
+}
+
+function xToPx(x, cam, plot) {
+  return plot.x + ((x - cam[0]) / (cam[1] - cam[0])) * plot.w;
+}
+
+function niceStep(span) {
+  const raw = span / 7;
+  if (!isFinite(raw) || raw <= 0) return 1;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const err = raw / pow;
+  const m = err >= 5 ? 5 : err >= 2 ? 2 : 1;
+  return m * pow;
+}
+
+function tick(dt) {
+  if (!state.playing) return;
+  let left = dt * Number(speedInput.value);
+  while (left > 1e-6) {
+    const nearest = Math.round(state.step);
+    const atNode = Math.abs(state.step - nearest) < 1e-4;
+    if (atNode) state.step = nearest;
+    if (atNode && state.hold > 0) {
+      const use = Math.min(left, state.hold);
+      state.hold -= use;
+      left -= use;
+      continue;
+    }
+    if (state.step >= maxStep) {
+      state.playing = false;
+      state.step = maxStep;
+      return;
+    }
+    const dest = Math.floor(state.step) + 1;
+    const timeNeeded = (dest - state.step) * MOVE;
+    if (left < timeNeeded) {
+      state.step += left / MOVE;
+      left = 0;
+    } else {
+      state.step = dest;
+      state.hold = HOLD;
+      left -= timeNeeded;
+    }
+  }
+}
+
+function draw() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth || 1040;
+  const h = canvas.clientHeight || 560;
+  const bw = Math.round(w * dpr);
+  const bh = Math.round(h * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  geom = layout(w, h);
+  const { plot, axisY, minimap, lane } = geom;
+  const xs = paths.map(p => sample(p, state.step));
+  const cam = camera(xs, state.step);
+  const pxPer = plot.w / (cam[1] - cam[0]);
+  const ys = xs.map((_, i) => plot.y + (i + 0.5) * lane);
+  const pxs = xs.map(x => xToPx(x, cam, plot));
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(plot.x, plot.y, plot.w, plot.h);
+  ctx.clip();
+
+  if (pxPer >= 5) {
+    const first = Math.ceil(cam[0] - 0.5);
+    const last = Math.floor(cam[1] + 0.5);
+    for (let k = first; k <= last; k++) {
+      const x0 = xToPx(k - 0.5, cam, plot);
+      const x1 = xToPx(k + 0.5, cam, plot);
+      const inSeed = k >= 0 && k < SEED.length;
+      const odd = (k % 2 + 2) % 2 === 1;
+      if (inSeed) ctx.fillStyle = odd ? "rgba(156, 214, 184, 0.42)" : "rgba(156, 214, 184, 0.18)";
+      else ctx.fillStyle = odd ? "rgba(190, 204, 226, 0.18)" : "rgba(190, 204, 226, 0.05)";
+      ctx.fillRect(x0, plot.y, x1 - x0, plot.h);
+    }
+    ctx.strokeStyle = "rgba(232,228,218,0.30)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let k = first; k <= last + 1; k++) {
+      const x = Math.round(xToPx(k - 0.5, cam, plot)) + 0.5;
+      if (x < plot.x || x > plot.x + plot.w) continue;
+      ctx.moveTo(x, plot.y);
+      ctx.lineTo(x, plot.y + plot.h);
+    }
+    ctx.stroke();
+  }
+
+  if (hover >= 0) {
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.fillRect(plot.x, plot.y + hover * lane, plot.w, lane);
+  }
+
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(pxs[0], ys[0]);
+  for (let i = 1; i < n; i++) ctx.lineTo(pxs[i], ys[i]);
+  ctx.stroke();
+
+  for (let i = 0; i < n - 1; i++) {
+    const dim = hover >= 0 && hover !== i && hover !== i + 1;
+    ctx.globalAlpha = dim ? 0.12 : 0.95;
+    ctx.strokeStyle = color(i);
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(pxs[i], ys[i]);
+    ctx.lineTo(pxs[i + 1], ys[i + 1]);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  for (let i = 0; i < n; i++) {
+    const dim = hover >= 0 && hover !== i;
+    ctx.globalAlpha = dim ? 0.2 : 1;
+    ctx.beginPath();
+    ctx.arc(pxs[i], ys[i], 11, 0, Math.PI * 2);
+    ctx.fillStyle = color(i);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(8,10,14,0.65)";
+    ctx.stroke();
+    if (revealOf(paths[i], state.step) === 1) {
+      ctx.beginPath();
+      ctx.arc(pxs[i], ys[i], 14, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(232,228,218,0.85)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#141820";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(i), pxs[i], ys[i] + 0.5);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  ctx.font = "600 12px Consolas, ui-monospace, monospace";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < n; i++) {
+    const dim = hover >= 0 && hover !== i;
+    ctx.globalAlpha = dim ? 0.25 : 1;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(232,228,218,0.5)";
+    ctx.fillText(String(i).padStart(2, "0"), 12, ys[i]);
+    ctx.textAlign = "right";
+    ctx.fillStyle = color(i);
+    ctx.fillText(formatPos(xs[i]), plot.x - 14, ys[i]);
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = "11px Segoe UI, sans-serif";
+  ctx.fillStyle = "rgba(232,228,218,0.42)";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("№", 12, 16);
+  ctx.textAlign = "right";
+  ctx.fillText("позиция", plot.x - 14, 16);
+
+  ctx.strokeStyle = "rgba(232,228,218,0.28)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(plot.x, axisY + 0.5);
+  ctx.lineTo(plot.x + plot.w, axisY + 0.5);
+  ctx.stroke();
+
+  const stepTick = niceStep(cam[1] - cam[0]);
+  ctx.font = "12px Consolas, ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  let lastLabel = -1e9;
+  for (let k = Math.ceil(cam[0] / stepTick) * stepTick; k <= cam[1] + 1e-6; k += stepTick) {
+    const x = xToPx(k, cam, plot);
+    if (x < plot.x || x > plot.x + plot.w) continue;
+    const shown = Math.abs(k) < 1e-6 ? 0 : k;
+    const asInt = Math.abs(shown - Math.round(shown)) < 1e-6;
+    const iv = Math.round(shown);
+    const inSeed = asInt && iv >= 0 && iv < SEED.length && pxPer > 22;
+    const label = inSeed ? `${iv} ${SEED[iv]}` : String(asInt ? iv : Math.round(shown));
+    const tw = ctx.measureText(label).width;
+    if (x - tw / 2 < lastLabel + 6) continue;
+    lastLabel = x + tw / 2;
+    ctx.strokeStyle = "rgba(232,228,218,0.25)";
+    ctx.beginPath();
+    ctx.moveTo(x, axisY);
+    ctx.lineTo(x, axisY + 5);
+    ctx.stroke();
+    ctx.fillStyle = inSeed ? "rgb(176, 214, 190)" : "rgba(232,228,218,0.72)";
+    ctx.fillText(label, x, axisY + 7);
+  }
+
+  ctx.fillStyle = "#121722";
+  roundRect(minimap.x, minimap.y, minimap.w, minimap.h, 6);
+  ctx.fill();
+  const seedMiniR = minimap.x + ((SEED.length - 0.5) / domainMax) * minimap.w;
+  ctx.fillStyle = "rgba(140, 196, 168, 0.28)";
+  ctx.fillRect(minimap.x, minimap.y, Math.max(2, seedMiniR - minimap.x), minimap.h);
+
+  for (let i = 0; i < n; i++) {
+    const x = minimap.x + (xs[i] / domainMax) * minimap.w;
+    ctx.fillStyle = color(i);
+    ctx.globalAlpha = hover >= 0 && hover !== i ? 0.2 : 0.95;
+    ctx.fillRect(x - 1.5, minimap.y + 6, 3, minimap.h - 12);
+  }
+  ctx.globalAlpha = 1;
+  const c0 = minimap.x + (Math.max(0, cam[0]) / domainMax) * minimap.w;
+  const c1 = minimap.x + (Math.min(domainMax, cam[1]) / domainMax) * minimap.w;
+  ctx.strokeStyle = "rgba(232,228,218,0.85)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(c0, minimap.y + 1.5, Math.max(3, c1 - c0), minimap.h - 3);
+
+  ctx.font = "11px Segoe UI, sans-serif";
+  ctx.fillStyle = "rgba(232,228,218,0.45)";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  ctx.fillText("0 · зерно", minimap.x, minimap.y - 2);
+  ctx.textAlign = "right";
+  ctx.fillText(String(domainMax), minimap.x + minimap.w, minimap.y - 2);
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+const cells = [];
+function buildChrome() {
+  const root = document.getElementById("pwd");
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("div");
+    c.className = "cell";
+    c.style.borderColor = color(i);
+    c.title = `символ ${i}`;
+    root.appendChild(c);
+    cells.push(c);
+  }
+  for (let s = 0; s <= maxStep; s++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = String(s);
+    b.title = `Шаг ${s}`;
+    b.addEventListener("click", () => {
+      state.step = s;
+      state.hold = HOLD;
+      state.playing = false;
+    });
+    stepsEl.appendChild(b);
+  }
+}
+
+function syncUi() {
+  const xs = paths.map(p => sample(p, state.step));
+  const shownStep = Math.abs(state.step - Math.round(state.step)) < 0.02
+    ? String(Math.round(state.step))
+    : state.step.toFixed(2);
+  const arrived = paths.filter(p => revealOf(p, state.step) === 1).length;
+  stepLabel.textContent = `Шаг ${shownStep} из ${maxStep}`;
+  phaseEl.textContent = describe(xs, state.step);
+  pwdLabel.textContent = `Пароль по мере прихода в зерно · на месте ${arrived} из ${n}`;
+
+  let word = "";
+  for (let i = 0; i < n; i++) {
+    const reveal = revealOf(paths[i], state.step);
+    const on = reveal > 0.72;
+    const letter = SEED[paths[i][paths[i].length - 1]];
+    cells[i].classList.toggle("on", on);
+    cells[i].textContent = on ? letter : "·";
+    cells[i].style.background = on ? color(i) : "transparent";
+    cells[i].style.opacity = hover >= 0 && hover !== i ? "0.35" : "1";
+    word += on ? letter : "·";
+  }
+  if (arrived === n) pwdLabel.textContent = `Пароль собрался: ${word}`;
+
+  playBtn.textContent = state.playing ? "Пауза" : (state.step >= maxStep - 1e-6 ? "Ещё раз" : "Пуск");
+  if (document.activeElement !== scrub) scrub.value = String(Math.round((state.step / maxStep) * 1000));
+  speedVal.textContent = `${Number(speedInput.value).toString()}×`;
+  [...stepsEl.children].forEach((b, i) => b.classList.toggle("on", i === Math.round(state.step) && Math.abs(state.step - i) < 0.08));
+}
+
+function toggle() {
+  if (state.step >= maxStep - 1e-6 && !state.playing) {
+    state.step = 0;
+    state.hold = HOLD;
+  }
+  state.playing = !state.playing;
+}
+
+function jump(dir) {
+  const near = Math.abs(state.step - Math.round(state.step)) < 0.02;
+  const base = near ? Math.round(state.step) : state.step;
+  const target = dir > 0
+    ? (near ? base + 1 : Math.ceil(base))
+    : (near ? base - 1 : Math.floor(base));
+  state.step = Math.max(0, Math.min(maxStep, target));
+  state.hold = HOLD;
+  state.playing = false;
+}
+
+playBtn.addEventListener("click", toggle);
+document.getElementById("prev").addEventListener("click", () => jump(-1));
+document.getElementById("next").addEventListener("click", () => jump(1));
+scrub.addEventListener("input", () => {
+  state.playing = false;
+  state.hold = 0;
+  state.step = (Number(scrub.value) / 1000) * maxStep;
+});
+window.addEventListener("keydown", (e) => {
+  if (e.target.closest("input")) return;
+  if (e.code === "Space") { e.preventDefault(); toggle(); }
+  else if (e.code === "ArrowRight") { e.preventDefault(); jump(1); }
+  else if (e.code === "ArrowLeft") { e.preventDefault(); jump(-1); }
+});
+canvas.addEventListener("mousemove", (e) => {
+  if (!geom) return;
+  const y = e.clientY - canvas.getBoundingClientRect().top;
+  const i = Math.floor((y - geom.plot.y) / geom.lane);
+  hover = i >= 0 && i < n && y >= geom.plot.y && y <= geom.plot.y + geom.plot.h ? i : -1;
+});
+canvas.addEventListener("mouseleave", () => { hover = -1; });
+
+buildChrome();
+function frame(ts) {
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+  try {
+    tick(dt);
+    draw();
+    syncUi();
+  } catch (err) {
+    phaseEl.textContent = String(err && err.stack || err);
+    state.playing = false;
+  }
+  requestAnimationFrame(frame);
+}
+function applyHash() {
+  const m = /^#step=(\d+(?:\.\d+)?)$/.exec(location.hash);
+  if (!m) return false;
+  state.step = Math.max(0, Math.min(maxStep, Number(m[1])));
+  state.hold = 0;
+  state.playing = false;
+  return true;
+}
+window.addEventListener("hashchange", () => { if (applyHash()) { try { draw(); syncUi(); } catch (err) { phaseEl.textContent = String(err && err.stack || err); } } });
+try { draw(); syncUi(); } catch (err) { phaseEl.textContent = String(err && err.stack || err); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
