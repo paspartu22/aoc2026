@@ -45,20 +45,16 @@ def get_prev_id(seed_len, id):
 def solve_part_2(filename):
     with open(filename, 'r') as file:
         lines = file.read().splitlines()
-        password = lines[0].split(' ')[-1]
+        seed = lines[0].split(' ')[-1]
         start = int(lines[1].split(' ')[-1])
         lenght = int(lines[2].split(' ')[-1])
-        move = 0
-        seed_len = len(password)
-        # password += password[0]
         long_start = 100000000000000
-        len_array = [seed_len + ( (move**2 + move) /2) for move in range(20)]
         answer = ""
-        for i in range(start-1 + long_start, start+lenght-1 + long_start):
+        for i in range(start - 1 + long_start, start + lenght - 1 + long_start):
             id = i
-            while id >= seed_len:
-                id = get_prev_id(seed_len, id)
-            answer += password[id]
+            while id >= len(seed):
+                id = get_prev_id(len(seed), id)
+            answer += seed[id]
             # print (f'{i}  {password[id]}')
         # print (answer)
         return answer
